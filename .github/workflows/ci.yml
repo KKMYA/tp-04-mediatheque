@@ -340,7 +340,7 @@ jobs:
             else
               echo "| $rule | $count | ❌ $failures test(s) en échec |" >> "$tracabilite"
             fi
-          done < <(grep -oE '\*\*R[1-9]\.' docs/SPEC_RESERVATION.md | sed 's/^\*\*//; s/\.$//' | sort -Vu)
+          done < <(grep -oE 'R[1-9]\.' docs/SPEC_RESERVATION.md | sed 's/^\*\*//; s/\.$//' | sort -Vu)
 
           if [ ! -s "$tracabilite" ]; then
             echo "Erreur : matrice non créée dans $tracabilite" >&2
