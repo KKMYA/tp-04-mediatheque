@@ -309,7 +309,7 @@ public class ServeurApi {
         entetes.set("Cross-Origin-Opener-Policy", "same-origin");
         entetes.set("Cross-Origin-Resource-Policy", "same-origin");
         entetes.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), interest-cohort=()");
-        entetes.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+        entetes.set("Content-Security-Policy", "default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'none'; style-src 'none'; img-src 'none'; font-src 'none'; connect-src 'none'; media-src 'none'; worker-src 'none'");
         entetes.set("X-Frame-Options", "DENY");
         // Les réponses (disponibilité, réservations) changent à chaque emprunt : pas de cache.
         entetes.set("Cache-Control", "no-store");
