@@ -27,10 +27,10 @@ jobs:
         shell: bash
         run: ./mvnw -B test
       - name: Résultats Allure
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' }}
         uses: actions/upload-artifact@v7
         with:
-          name: allure-results-${{ matrix.os }}
+          name: allure-results-ubuntu-latest
           path: target/allure-results/
 
   mutation:
@@ -292,3 +292,57 @@ jobs:
       - name: Publier sur GitHub Pages
         id: deploiement
         uses: actions/deploy-pages@v5
+
+  matrice-tracabilite:
+    needs: tests-unitaires
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Récupérer les résultats Allure
+        uses: actions/download-artifact@v8
+        with:
+          name: allure-results-ubuntu-latest
+          path: allure-results
+      - name: Matrice de traçabilité R1-R9
+        shell: bash
+        run: |
+          tracabilite="TRACABILITE.md"
+          details="tracabilite-details.tsv"
+          : > "$details"
+
+          shopt -s nullglob
+          for fichier in allure-results/*-result.json; do
+            status=$(jq -r '.status // "unknown"' "$fichier")
+            jq -r '[.labels[]? | select(.name == "story") | .value] | .[]' "$fichier" \
+              | grep -oE 'R[1-9]' | sort -u \
+              | while IFS= read -r story; do
+                  printf '%s\t%s\n' "$story" "$status" >> "$details"
+                done
+          done
+
+          {
+            echo '# Matrice de traçabilité — Réservations'
+            echo
+            echo '| Règle | Nombre de tests | Résultat |'
+            echo '|---|---:|---|'
+          } > "$tracabilite"
+
+          while IFS= read -r rule; do
+            count=$(awk -F '\t' -v rule="$rule" '$1 == rule { n++ } END { print n+0 }' "$details")
+            failures=$(awk -F '\t' -v rule="$rule" '$1 == rule && $2 != "passed" { n++ } END { print n+0 }' "$details")
+            if [ "$count" -eq 0 ]; then
+              echo "| $rule | 0 | ❌ Aucun test |" >> "$tracabilite"
+            elif [ "$failures" -eq 0 ]; then
+              echo "| $rule | $count | ✅ Tous les tests passent |" >> "$tracabilite"
+            else
+              echo "| $rule | $count | ❌ $failures test(s) en échec |" >> "$tracabilite"
+            fi
+          done < <(grep -oE '\*\*R[1-9]\.' docs/SPEC_RESERVATION.md | sed 's/^\*\*//; s/\.$//' | sort -Vu)
+
+          cat "$tracabilite" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publier la matrice de traçabilité
+        uses: actions/upload-artifact@v7
+        with:
+          name: matrice-tracabilite
+          path: TRACABILITE.md
