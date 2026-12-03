@@ -27,10 +27,10 @@ jobs:
         shell: bash
         run: ./mvnw -B test
       - name: Résultats Allure
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' }}
         uses: actions/upload-artifact@v7
         with:
-          name: allure-results-${{ matrix.os }}
+          name: allure-results-ubuntu-latest
           path: target/allure-results/
 
   mutation:
@@ -292,3 +292,74 @@ jobs:
       - name: Publier sur GitHub Pages
         id: deploiement
         uses: actions/deploy-pages@v5
+
+  matrice-tracabilite:
+    needs: tests-unitaires
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Récupérer les résultats Allure
+        uses: actions/download-artifact@v8
+        with:
+          name: allure-results-ubuntu-latest
+          path: allure-results
+      - name: Matrice de traçabilité R1-R9
+        shell: bash
+        run: |
+          set -eu
+
+          tracabilite="$GITHUB_WORKSPACE/TRACABILITE.md"
+          details="$GITHUB_WORKSPACE/tracabilite-details.tsv"
+          : > "$details"
+
+          shopt -s nullglob
+          for fichier in "$GITHUB_WORKSPACE/allure-results"/*-result.json; do
+            status=$(jq -r '.status // "unknown"' "$fichier")
+            jq -r '[.labels[]? | select(.name == "story") | .value] | .[]' "$fichier" \
+              | grep -oE 'R[1-9]' | sort -u \
+              | while IFS= read -r story; do
+                  printf '%s\t%s\n' "$story" "$status" >> "$details"
+                done
+          done
+
+          {
+            echo '# Matrice de traçabilité — Réservations'
+            echo
+            echo '| Règle | Nombre de tests | Résultat |'
+            echo '|---|---:|---|'
+          } > "$tracabilite"
+
+          found_rules=0
+          for rule_number in $(seq 1 9); do
+            rule="R${rule_number}"
+            if grep -qE "(^|[^A-Za-z0-9])${rule}[.]([^0-9]|$)" docs/SPEC_RESERVATION.md; then
+              found_rules=$((found_rules + 1))
+              count=$(awk -F '\t' -v rule="$rule" '$1 == rule { n++ } END { print n+0 }' "$details")
+              failures=$(awk -F '\t' -v rule="$rule" '$1 == rule && $2 != "passed" { n++ } END { print n+0 }' "$details")
+              if [ "$count" -eq 0 ]; then
+                echo "| $rule | 0 | ❌ Aucun test |" >> "$tracabilite"
+              elif [ "$failures" -eq 0 ]; then
+                echo "| $rule | $count | ✅ Tous les tests passent |" >> "$tracabilite"
+              else
+                echo "| $rule | $count | ❌ $failures test(s) en échec |" >> "$tracabilite"
+              fi
+            fi
+          done
+
+          if [ "$found_rules" -eq 0 ]; then
+            echo "Erreur : aucune exigence R1-R9 trouvée dans docs/SPEC_RESERVATION.md" >&2
+            echo "Ajoutez des entrées au format R1., R2., ..., R9." >&2
+            exit 1
+          fi
+
+          if [ ! -s "$tracabilite" ]; then
+            echo "Erreur : matrice non créée dans $tracabilite" >&2
+            exit 1
+          fi
+          cat "$tracabilite" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publier la matrice de traçabilité
+        uses: actions/upload-artifact@v7
+        with:
+          name: matrice-tracabilite
+          path: TRACABILITE.md
