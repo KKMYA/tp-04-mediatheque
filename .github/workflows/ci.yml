@@ -307,12 +307,14 @@ jobs:
       - name: Matrice de traçabilité R1-R9
         shell: bash
         run: |
-          tracabilite="TRACABILITE.md"
-          details="tracabilite-details.tsv"
+          set -eu
+
+          tracabilite="$GITHUB_WORKSPACE/TRACABILITE.md"
+          details="$GITHUB_WORKSPACE/tracabilite-details.tsv"
           : > "$details"
 
           shopt -s nullglob
-          for fichier in allure-results/*-result.json; do
+          for fichier in "$GITHUB_WORKSPACE/allure-results"/*-result.json; do
             status=$(jq -r '.status // "unknown"' "$fichier")
             jq -r '[.labels[]? | select(.name == "story") | .value] | .[]' "$fichier" \
               | grep -oE 'R[1-9]' | sort -u \
@@ -340,6 +342,10 @@ jobs:
             fi
           done < <(grep -oE '\*\*R[1-9]\.' docs/SPEC_RESERVATION.md | sed 's/^\*\*//; s/\.$//' | sort -Vu)
 
+          if [ ! -s "$tracabilite" ]; then
+            echo "Erreur : matrice non créée dans $tracabilite" >&2
+            exit 1
+          fi
           cat "$tracabilite" >> "$GITHUB_STEP_SUMMARY"
       - name: Publier la matrice de traçabilité
         uses: actions/upload-artifact@v7
