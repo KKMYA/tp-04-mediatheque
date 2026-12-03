@@ -228,12 +228,12 @@ jobs:
           # Sans ça, l'action ouvre une issue dans le dépôt à chaque scan
           allow_issue_writing: false
           # Le rapport (HTML, Markdown, JSON) est publié comme artefact « rapport-zap »
-          artifact_name: rapport-zap
-      - name: Rapports ZAP
+          artifact_name: rapport-zap-scan
+      - name: Rapports ZAP complets
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: rapport-zap
+          name: rapport-zap-manuel
           path: |
             report_html.html
             report_md.md
