@@ -306,12 +306,13 @@ public class ServeurApi {
         entetes.set("Vary", "Origin");
         entetes.set("X-Content-Type-Options", "nosniff");
         entetes.set("Cross-Origin-Embedder-Policy", "require-corp");
+        entetes.set("Cross-Origin-Opener-Policy", "same-origin");
+        entetes.set("Cross-Origin-Resource-Policy", "same-origin");
+        entetes.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), interest-cohort=()");
+        entetes.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+        entetes.set("X-Frame-Options", "DENY");
         // Les réponses (disponibilité, réservations) changent à chaque emprunt : pas de cache.
         entetes.set("Cache-Control", "no-store");
-        if (type.startsWith("text/html")) {
-            entetes.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
-            entetes.set("X-Frame-Options", "DENY");
-        }
         echange.sendResponseHeaders(statut, corps.length);
         try (OutputStream sortie = echange.getResponseBody()) {
             sortie.write(corps);
